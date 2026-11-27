@@ -135,8 +135,24 @@ ul.points li::marker{color:var(--blue)}
 .email{display:inline-block;font-family:var(--serif);font-size:clamp(1.15rem,4vw,1.9rem);color:#fff;margin-top:14px;overflow-wrap:anywhere}
 footer{background:var(--navy);color:#8fa3c2;font-size:13px;padding:22px 0;border-top:1px solid rgba(255,255,255,.12)}
 
+.contact-grid{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:start}
+form{background:#fff;color:var(--ink);border-radius:14px;padding:28px}
+form label{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+form input,form textarea{width:100%;font:inherit;color:var(--ink);background:#fff;border:1px solid #b9c6d8;border-radius:8px;padding:11px 13px;margin-bottom:16px}
+form input:focus,form textarea:focus{outline:3px solid var(--sky);border-color:var(--blue)}
+form textarea{min-height:120px;resize:vertical}
+#cf-submit{width:100%;font:inherit;font-weight:700;color:#fff;background:var(--blue);border:0;border-radius:8px;padding:13px;cursor:pointer}
+#cf-submit:hover{background:#185a92}
+#cf-submit:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+#cf-submit:disabled{opacity:.6;cursor:wait}
+.privacy{font-size:12.5px;color:var(--text);margin-top:10px}
+#cf-status{font-size:14.5px;font-weight:600;margin-top:8px;min-height:1.4em}
+#cf-status.ok{color:#146c43}
+#cf-status.err{color:#b02a37}
+.hp{position:absolute;left:-9999px;height:0;overflow:hidden}
+
 @media (max-width:860px){
-  .hero,.two{grid-template-columns:1fr;gap:40px}
+  .hero,.two,.contact-grid{grid-template-columns:1fr;gap:40px}
   .stats{grid-template-columns:repeat(2,1fr)}
   .projects{grid-template-columns:1fr}
   .job,.skillrow{grid-template-columns:1fr;gap:10px}
@@ -399,12 +415,40 @@ footer{background:var(--navy);color:#8fa3c2;font-size:13px;padding:22px 0;border
   <div class="wave" aria-hidden="true"></div>
   <div class="wrap">
     <h2 class="title">Contact</h2>
-    <p>For roles, projects, or collaboration, send me an email.</p>
-    <a class="email" href="mailto:mohamed200031921@gmail.com">mohamed200031921@gmail.com</a>
-    <div class="actions">
-      <a class="btn" href="https://www.linkedin.com/in/mohamed-mostafa-454b70271" target="_blank" rel="noopener">LinkedIn</a>
-      <a class="btn" href="https://github.com/DarkStrox" target="_blank" rel="noopener">GitHub</a>
-      <a class="btn" href="https://huggingface.co/DarkStrox" target="_blank" rel="noopener">Hugging Face</a>
+    <div class="contact-grid">
+      <div>
+        <p>For roles, projects, or collaboration, send me a message with the form, or email me.</p>
+        <a class="email" href="mailto:mohamed200031921@gmail.com">mohamed200031921@gmail.com</a>
+        <div class="actions">
+          <a class="btn" href="https://www.linkedin.com/in/mohamed-mostafa-454b70271" target="_blank" rel="noopener">LinkedIn</a>
+          <a class="btn" href="https://github.com/DarkStrox" target="_blank" rel="noopener">GitHub</a>
+          <a class="btn" href="https://huggingface.co/DarkStrox" target="_blank" rel="noopener">Hugging Face</a>
+        </div>
+      </div>
+
+      <form id="contact-form" novalidate>
+        <label for="cf-name">Name</label>
+        <input id="cf-name" name="name" type="text" maxlength="100" required autocomplete="name">
+
+        <label for="cf-email">Email</label>
+        <input id="cf-email" name="email" type="email" maxlength="200" required autocomplete="email">
+
+        <label for="cf-phone">Phone (optional)</label>
+        <input id="cf-phone" name="phone" type="tel" maxlength="30" autocomplete="tel">
+
+        <label for="cf-message">Message</label>
+        <textarea id="cf-message" name="message" maxlength="2000" required></textarea>
+
+        <!-- honeypot: real users never see or fill this -->
+        <div class="hp" aria-hidden="true">
+          <label for="cf-website">Website</label>
+          <input id="cf-website" name="website" type="text" tabindex="-1" autocomplete="off">
+        </div>
+
+        <button id="cf-submit" type="submit">Send message</button>
+        <p class="privacy">Your details are saved so I can reply to you.</p>
+        <div id="cf-status" role="status" aria-live="polite"></div>
+      </form>
     </div>
   </div>
 </section>
@@ -429,6 +473,64 @@ footer{background:var(--navy);color:#8fa3c2;font-size:13px;padding:22px 0;border
     <path class="arm" d="M47 58Q57 61 57 71" fill="none" stroke="#1f6fb2" stroke-width="5" stroke-linecap="round"/>
   </svg>
 </div>
+
+<script>
+(function () {
+  // Supabase: only the public (publishable / anon) key may go here, never a secret or service_role key.
+  var SUPABASE_URL = 'https://nlcaytmkewedyfpugejj.supabase.co';
+  var SUPABASE_KEY = 'sb_publishable_aDaBzZb4YQV89JNYEFB3YQ_304BuWlP';
+  var TABLE = 'portfolio_contacts';
+
+  var form = document.getElementById('contact-form');
+  var button = document.getElementById('cf-submit');
+  var statusBox = document.getElementById('cf-status');
+
+  function say(text, kind) {
+    statusBox.textContent = text;
+    statusBox.className = kind || '';
+  }
+
+  form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var data = new FormData(form);
+    if (data.get('website')) return; // a bot filled the hidden field
+
+    var row = {
+      name: data.get('name').trim(),
+      email: data.get('email').trim(),
+      phone: data.get('phone').trim() || null,
+      message: data.get('message').trim()
+    };
+    if (!row.name || !row.message || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email)) {
+      say('Please enter your name, a valid email, and a message.', 'err');
+      return;
+    }
+    var failed = 'Your message was not sent. Please email me instead.';
+    if (SUPABASE_KEY.indexOf('PASTE_') === 0) {
+      say(failed, 'err');
+      return;
+    }
+
+    button.disabled = true;
+    say('Sending…');
+    try {
+      var res = await fetch(SUPABASE_URL + '/rest/v1/' + TABLE, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Prefer: 'return=minimal' },
+        body: JSON.stringify(row)
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + (await res.text()));
+      form.reset();
+      say('Thanks! Your message was sent.', 'ok');
+    } catch (err) {
+      console.error(err);
+      say(failed, 'err');
+    } finally {
+      button.disabled = false;
+    }
+  });
+})();
+</script>
 
 <script>
 (function () {
